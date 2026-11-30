@@ -3,9 +3,9 @@
 // image and per action on top of its gomod group.
 //
 // Every merge to master publishes the :master image that the homelab pins by
-// digest, so routine bumps (minor, patch, digest) arrive together in one PR a
-// week: one merge, one image. Majors stay one PR each so they can be tested
-// and reverted on their own.
+// digest, so routine bumps (minor, patch, digest, lock file maintenance)
+// arrive together in one PR a month: one merge, one image. Majors stay one
+// PR each so they can be tested and reverted on their own.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   // best-practices adds, on top of config:recommended: actions and Docker
@@ -15,12 +15,12 @@
   // gomodIndirectSecurityUpdates opens PRs for those on vulnerability only.
   extends: ["config:best-practices", "security:gomodIndirectSecurityUpdates"],
   timezone: "Europe/Paris",
-  schedule: ["* 7-12 * * 6"],
+  schedule: ["* 7-12 1 * *"],
   labels: ["dependencies"],
   semanticCommits: "enabled",
   semanticCommitType: "chore",
   semanticCommitScope: "deps",
-  // Security PRs already skip the Saturday schedule and the release-age
+  // Security PRs already skip the schedule and the release-age
   // wait. OSV adds a second advisory source next to GitHub's, which often
   // lists a fix first. Still flagged experimental upstream (#20542).
   osvVulnerabilityAlerts: true,
@@ -30,11 +30,19 @@
   // rewrite, Renovate only adds the /v5 require next to /v4, the code still
   // imports /v4, and it skips tidy for majors, so the PR changes nothing.
   postUpdateOptions: ["gomodTidy", "gomodUpdateImportPaths"],
+  // Lock file maintenance refreshes go.sum and the indirect requires that
+  // nothing else bumps, running `go mod tidy` via the postUpdateOptions
+  // above. The best-practices preset pins it to early Monday weekly; this
+  // override moves it into the same monthly window, and the routine group
+  // below merges it into the same PR.
+  lockFileMaintenance: {
+    schedule: ["* 7-12 1 * *"],
+  },
   packageRules: [
     {
       groupName: "routine updates",
       groupSlug: "routine",
-      matchUpdateTypes: ["minor", "patch", "digest"],
+      matchUpdateTypes: ["minor", "patch", "digest", "lockFileMaintenance"],
     },
     {
       // docker-compose.yml runs this repo's own image. Every merge publishes
